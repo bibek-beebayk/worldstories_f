@@ -47,7 +47,7 @@ describe("useContentSessionAnalytics", () => {
     expect(trackAnalyticsEvent.mock.calls[0][0]).toMatchObject({
       event_type: "reading_session",
       story_slug: "a-story",
-      metadata: { format: "chapter" },
+      metadata: { format: "chapter", idle_aware: true },
     });
 
     unmount();
@@ -109,5 +109,43 @@ describe("useContentSessionAnalytics", () => {
     unmount();
 
     expect(trackAnalyticsEvent).not.toHaveBeenCalled();
+  });
+
+  it("pauses reading_session after 60s of inactivity so 10 idle visible minutes accrue at most 60s", () => {
+    const { unmount } = render(<Harness />);
+    // 10 minutes visible with no input.
+    advance(10 * 60_000);
+    unmount();
+
+    expect(durations()).toEqual([60]);
+    expect(trackAnalyticsEvent.mock.calls[0][0]).toMatchObject({
+      metadata: { format: "chapter", idle_aware: true },
+    });
+  });
+
+  it("resumes reading_session accumulation on user activity after going idle", () => {
+    const { unmount } = render(<Harness />);
+    advance(3 * 60_000); // 60s active, then 2 minutes idle
+    window.dispatchEvent(new Event("scroll"));
+    advance(25_000); // 25s more active reading
+    unmount();
+
+    expect(durations()).toEqual([85]);
+  });
+
+  it("does not idle-pause listening_session while enabled (active playback)", () => {
+    function ListenHarness() {
+      useContentSessionAnalytics("listening_session", { storySlug: "a-story" }, true, { format: "audio" });
+      return null;
+    }
+    const { unmount } = render(<ListenHarness />);
+    advance(5 * 60_000);
+    unmount();
+
+    expect(durations()).toEqual([300]);
+    expect(trackAnalyticsEvent.mock.calls[0][0]).toMatchObject({
+      event_type: "listening_session",
+      metadata: { format: "audio", idle_aware: true },
+    });
   });
 });
