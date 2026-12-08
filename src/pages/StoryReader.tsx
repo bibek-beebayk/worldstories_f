@@ -18,6 +18,7 @@ import { usePendingProgress } from "@/hooks/usePendingProgress";
 import StoryCompletionScreen from "@/components/StoryCompletionScreen";
 import { ReadingProgressBar } from "@/components/reader/ReadingProgressBar";
 import { useStoryReadingEvents } from "@/hooks/useStoryReadingEvents";
+import { useReadingActivation } from "@/hooks/useReadingActivation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -312,11 +313,18 @@ const StoryReader = ({ loaderData }: Route.ComponentProps) => {
 
   // `ready` waits for the chapter to exist: until then overallProgress is 0
   // for every story, and a resumed session would be logged as a fresh start.
+  // `active` waits for a real reader interaction or 10s visible dwell.
+  const readingActivation = useReadingActivation({
+    enabled: Boolean(story_slug && chapter),
+    resetKey: story_slug,
+  });
   useStoryReadingEvents({
     storySlug: story_slug,
     format: "chapter",
     progress: overallProgress,
     ready: Boolean(story_slug && chapter),
+    active: readingActivation.active,
+    trigger: readingActivation.trigger,
   });
 
   const scrollContentRef = useRef<HTMLDivElement>(null);

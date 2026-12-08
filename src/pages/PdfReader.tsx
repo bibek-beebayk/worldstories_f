@@ -5,6 +5,7 @@ import { API_BASE_URL } from "@/api/client";
 import { storyApi } from "@/api/story";
 import { useStory } from "@/hooks/useStory";
 import { useStoryReadingEvents } from "@/hooks/useStoryReadingEvents";
+import { useReadingActivation } from "@/hooks/useReadingActivation";
 import { useIsLoggedIn } from "@/hooks/useIsLoggedIn";
 import { queueFileProgress, saveFileProgressLocally } from "@/lib/progressSync";
 import {
@@ -637,11 +638,17 @@ const PdfReader = ({ loaderData }: Route.ComponentProps) => {
   // Above the early returns: hooks must run in the same order on every render.
   // numPages is 0 until the document is parsed, and the saved page is restored
   // in the same pass — so waiting on it also avoids logging a resume as a start.
+  const readingActivation = useReadingActivation({
+    enabled: numPages > 0 && Boolean(story?.slug),
+    resetKey: story?.slug,
+  });
   useStoryReadingEvents({
     storySlug: story?.slug,
     format: "pdf",
     progress: numPages > 0 ? pageNumber / numPages : 0,
     ready: numPages > 0 && Boolean(story?.slug),
+    active: readingActivation.active,
+    trigger: readingActivation.trigger,
   });
 
   if (isLoading) {

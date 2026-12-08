@@ -6,6 +6,7 @@ import { API_BASE_URL } from "@/api/client";
 import { storyApi } from "@/api/story";
 import { useStory } from "@/hooks/useStory";
 import { useStoryReadingEvents } from "@/hooks/useStoryReadingEvents";
+import { useReadingActivation } from "@/hooks/useReadingActivation";
 import { useIsLoggedIn } from "@/hooks/useIsLoggedIn";
 import { queueFileProgress, saveFileProgressLocally } from "@/lib/progressSync";
 import {
@@ -175,11 +176,17 @@ const EpubReader = ({ loaderData }: Route.ComponentProps) => {
   // Waits for a non-zero percentage: epub.js reports 0 until it has generated
   // locations, and treating that as the reader's position would log every
   // resumed book as a fresh start.
+  const readingActivation = useReadingActivation({
+    enabled: Boolean(story?.slug) && progressPercent > 0,
+    resetKey: story?.slug,
+  });
   useStoryReadingEvents({
     storySlug: story?.slug,
     format: "epub",
     progress: progressPercent / 100,
     ready: Boolean(story?.slug) && progressPercent > 0,
+    active: readingActivation.active,
+    trigger: readingActivation.trigger,
   });
   const [fontSizePercent, setFontSizePercent] = useState(100);
   const [fontFamily, setFontFamily] = useState<EpubFontKey>("literata");
@@ -343,6 +350,7 @@ const EpubReader = ({ loaderData }: Route.ComponentProps) => {
   // page, undoing the successful native turn.
   const turnPage = useCallback(
     async (direction: "next" | "prev") => {
+      readingActivation.markInteracted();
       const rendition = renditionRef.current;
       if (!rendition || isPageTurningRef.current) return;
       isPageTurningRef.current = true;

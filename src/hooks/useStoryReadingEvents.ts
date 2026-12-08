@@ -6,6 +6,9 @@ import { milestonesCrossed } from "@/lib/readingMilestones";
  *  metrics can be read per format as well as overall. */
 export type ReadingFormat = "chapter" | "audio" | "read_along" | "epub" | "pdf" | "video";
 
+/** What caused the open event to fire: real playback, reader interaction, or visible dwell. */
+export type StoryOpenTrigger = "play" | "interaction" | "dwell";
+
 interface Options {
   storySlug: string | undefined;
   format: ReadingFormat;
@@ -18,6 +21,14 @@ interface Options {
    * derived from it (§12.2).
    */
   ready: boolean;
+  /**
+   * True once the visitor has actually begun engaging (e.g. pressed play for
+   * audio, or interacted / dwelled in a text/EPUB/PDF reader). Prevents page
+   * loads by bouncers or bots from emitting `story_started` / `story_resumed`.
+   */
+  active: boolean;
+  /** Recorded as `metadata.trigger` on the open event. */
+  trigger?: StoryOpenTrigger;
 }
 
 /**
@@ -32,7 +43,14 @@ interface Options {
  * by whether a progress row exists — that is the distinction §12.2's start
  * rate actually wants, and it is the same for signed-in and signed-out readers.
  */
-export function useStoryReadingEvents({ storySlug, format, progress, ready }: Options) {
+export function useStoryReadingEvents({
+  storySlug,
+  format,
+  progress,
+  ready,
+  active,
+  trigger,
+}: Options) {
   const openedSlugRef = useRef<string | null>(null);
   const milestoneRef = useRef(0);
 
@@ -46,7 +64,7 @@ export function useStoryReadingEvents({ storySlug, format, progress, ready }: Op
   }, [storySlug]);
 
   useEffect(() => {
-    if (!storySlug || !ready || openedSlugRef.current === storySlug) return;
+    if (!storySlug || !ready || !active || openedSlugRef.current === storySlug) return;
     openedSlugRef.current = storySlug;
 
     const startedAt = Math.min(1, Math.max(0, progress || 0));
@@ -59,9 +77,12 @@ export function useStoryReadingEvents({ storySlug, format, progress, ready }: Op
       event_type: resuming ? "story_resumed" : "story_started",
       story_slug: storySlug,
       value: startedAt,
-      metadata: { format },
+      metadata: {
+        format,
+        ...(trigger ? { trigger } : {}),
+      },
     });
-  }, [storySlug, ready, progress, format]);
+  }, [storySlug, ready, active, progress, format, trigger]);
 
   useEffect(() => {
     if (!storySlug || !ready || openedSlugRef.current !== storySlug) return;

@@ -38,8 +38,10 @@ export function useAudioPlayback({
 }: UseAudioPlaybackOptions) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const initiallyPreparedStoryRef = useRef<string | null>(null);
+  const userInitiatedPlayRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasUserPlayed, setHasUserPlayed] = useState(false);
   const [currentTimeSeconds, setCurrentTimeSeconds] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [playbackRate, setPlaybackRateState] = useState(1);
@@ -101,15 +103,25 @@ export function useAudioPlayback({
     setPlaybackRate(nextRate);
   };
 
+  useEffect(() => {
+    userInitiatedPlayRef.current = false;
+    setHasUserPlayed(false);
+  }, [storySlug]);
+
   const togglePlay = () => {
     if (!audioRef.current) return;
     if (audioRef.current.paused) {
+      userInitiatedPlayRef.current = true;
       setPlaybackError(null);
       setIsAudioLoading(true);
       audioRef.current
         .play()
-        .then(() => setIsPlaying(true))
+        .then(() => {
+          setIsPlaying(true);
+          setHasUserPlayed(true);
+        })
         .catch((error: unknown) => {
+          userInitiatedPlayRef.current = false;
           setIsPlaying(false);
           setIsAudioLoading(false);
           setPlaybackError(
@@ -175,6 +187,9 @@ export function useAudioPlayback({
       setPlaybackError(null);
       setIsAudioLoading(false);
       setIsPlaying(true);
+      if (userInitiatedPlayRef.current) {
+        setHasUserPlayed(true);
+      }
     },
     onPause: () => setIsPlaying(false),
     onCanPlay: () => setIsAudioLoading(false),
@@ -216,6 +231,7 @@ export function useAudioPlayback({
     audioRef,
     audioElementProps,
     isPlaying,
+    hasUserPlayed,
     isLoading: isAudioLoading,
     currentTime: currentTimeSeconds,
     duration: durationSeconds,

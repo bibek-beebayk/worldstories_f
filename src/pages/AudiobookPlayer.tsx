@@ -189,6 +189,8 @@ const AudioPlayerPage = ({ loaderData }: Route.ComponentProps) => {
     format: "audio",
     progress: overallListeningProgress,
     ready: Boolean(linkedStorySlug) && progress.progressDataReady && tracks.length > 0,
+    active: player.hasUserPlayed,
+    trigger: "play",
   });
 
   useContentSessionAnalytics(
