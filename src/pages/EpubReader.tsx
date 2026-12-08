@@ -829,6 +829,22 @@ const EpubReader = ({ loaderData }: Route.ComponentProps) => {
           }
         }
         if (!isMounted) return;
+        // Reuse the page-location index from a previous visit when we have one
+        // (it only depends on the book file). Generating it walks the whole
+        // book, which is the slow part of opening an EPUB.
+        await book.ready;
+        if (!isMounted) return;
+        const locationsCacheKey = `epub-locations:${story.slug}:${story.epub_file}`;
+        let locationsRestored = false;
+        try {
+          const cachedLocations = window.localStorage.getItem(locationsCacheKey);
+          if (cachedLocations) {
+            book.locations.load(cachedLocations);
+            locationsRestored = book.locations.length() > 0;
+          }
+        } catch {
+          // Storage unavailable or corrupt cache: generate them below instead.
+        }
         await rendition.display(savedCfi);
         if (!isMounted) return;
 
@@ -903,22 +919,33 @@ const EpubReader = ({ loaderData }: Route.ComponentProps) => {
 
         requestAnimationFrame(() => requestAnimationFrame(() => snapPaginationHeight(savedCfi)));
 
-        await book.ready;
-        // Keep location markers substantially finer than a rendered page. A
-        // coarse interval makes several pages share one marker and then jump
-        // together, especially with large text or poetry-heavy EPUBs.
-        await book.locations.generate(50);
+        // The first page is on screen: let the reader in now. Everything below
+        // (contents list, page-location index) finishes in the background
+        // instead of keeping the loading screen up.
+        setIsEpubLoading(false);
+
+        const nav = await book.loaded.navigation;
         if (!isMounted) return;
+        setToc(nav.toc);
+
+        if (!locationsRestored) {
+          // Keep location markers substantially finer than a rendered page. A
+          // coarse interval makes several pages share one marker and then jump
+          // together, especially with large text or poetry-heavy EPUBs.
+          await book.locations.generate(50);
+          if (!isMounted) return;
+          try {
+            window.localStorage.setItem(locationsCacheKey, book.locations.save());
+          } catch {
+            // Quota or privacy mode: just regenerate next time.
+          }
+        }
 
         if (lastCfiRef.current) {
           const percentage = book.locations.percentageFromCfi(lastCfiRef.current);
           setProgressPercent(Math.min(100, Math.max(0, percentage * 100)));
           queueSaveFileProgress(lastCfiRef.current, percentage);
         }
-
-        const nav = await book.loaded.navigation;
-        if (!isMounted) return;
-        setToc(nav.toc);
       } catch {
         if (isMounted) setReaderError("Could not load EPUB in reader.");
       } finally {
