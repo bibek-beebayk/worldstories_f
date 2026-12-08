@@ -86,6 +86,20 @@ describe("resolveLandingReferral precedence", () => {
     expect(result.utm_medium).toBe("m".repeat(40));
   });
 
+  it("captures utm_campaign and utm_content, lowercased and capped at 40 chars", () => {
+    const result = resolveLandingReferral(
+      `?utm_source=instagram&utm_campaign=Spring_Launch&utm_content=${"C".repeat(55)}`,
+      "",
+      OWN
+    );
+    expect(result).toEqual({
+      referral_source: "instagram",
+      utm_source: "instagram",
+      utm_campaign: "spring_launch",
+      utm_content: "c".repeat(40),
+    });
+  });
+
   it("buckets an unknown utm_source as other_site but keeps it in metadata", () => {
     expect(resolveLandingReferral("?utm_source=Newsletter", "", OWN)).toEqual({
       referral_source: "other_site",

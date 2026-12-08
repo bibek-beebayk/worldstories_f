@@ -121,11 +121,15 @@ export function resolveLandingReferral(
   referrer_host?: string;
   utm_source?: string;
   utm_medium?: string;
+  utm_campaign?: string;
+  utm_content?: string;
 } {
   const params = new URLSearchParams(search);
   const ref = params.get("ref");
   const utmSource = cleanUtm(params.get("utm_source"));
   const utmMedium = cleanUtm(params.get("utm_medium"));
+  const utmCampaign = cleanUtm(params.get("utm_campaign"));
+  const utmContent = cleanUtm(params.get("utm_content"));
   const fromReferrer = classifyReferrer(referrer, ownHosts);
 
   let source: ReferralSource;
@@ -138,6 +142,8 @@ export function resolveLandingReferral(
     ...(fromReferrer.host ? { referrer_host: fromReferrer.host } : {}),
     ...(utmSource ? { utm_source: utmSource } : {}),
     ...(utmMedium ? { utm_medium: utmMedium } : {}),
+    ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
+    ...(utmContent ? { utm_content: utmContent } : {}),
   };
 }
 
