@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { storyApi } from "@/api/story";
 import { loadYouTubeApi } from "@/lib/youtube";
 import { useContentSessionAnalytics } from "@/hooks/useContentSessionAnalytics";
+import { emitVideoMilestones } from "@/lib/videoMilestones";
 import type { Video } from "@/api/types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -92,6 +93,7 @@ export default function WatchModal({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastSavedRef = useRef(0);
+  const milestoneRef = useRef(0);
 
   // When the dialog opens, honor the requested starting video.
   useEffect(() => {
@@ -140,12 +142,20 @@ export default function WatchModal({
       const duration = player.getDuration() || 0;
       if (!duration) return;
       const progress = Math.min(1, position / duration);
+      if (currentVideo) {
+        milestoneRef.current = emitVideoMilestones(
+          Number(currentVideo.id),
+          currentVideo.slug || String(currentVideo.id),
+          milestoneRef.current,
+          progress
+        );
+      }
       if (Math.abs(position - lastSavedRef.current) >= 5) {
         lastSavedRef.current = position;
         persistProgress(progress, position, duration);
       }
     }, 1000);
-  }, [persistProgress, stopPolling]);
+  }, [currentVideo, persistProgress, stopPolling]);
 
   const flushCurrentPosition = useCallback(() => {
     const player = playerRef.current;
@@ -182,7 +192,12 @@ export default function WatchModal({
     if (!open || !currentVideo || !iframeRef.current) return;
     let cancelled = false;
     const iframeEl = iframeRef.current;
-    lastSavedRef.current = Math.round(readLocalResume(storySlug, currentVideo.slug));
+    const resumeSeconds = Math.round(readLocalResume(storySlug, currentVideo.slug));
+    lastSavedRef.current = resumeSeconds;
+    milestoneRef.current =
+      currentVideo.duration_seconds && resumeSeconds > 0
+        ? Math.min(1, resumeSeconds / currentVideo.duration_seconds)
+        : 0;
 
     loadYouTubeApi()
       .then((YT) => {
@@ -199,6 +214,12 @@ export default function WatchModal({
                 stopPolling();
                 const duration =
                   event.target.getDuration() || currentVideo.duration_seconds || 0;
+                milestoneRef.current = emitVideoMilestones(
+                  Number(currentVideo.id),
+                  currentVideo.slug || String(currentVideo.id),
+                  milestoneRef.current,
+                  1
+                );
                 persistProgress(1, duration, duration);
                 const idx = orderedVideos.findIndex((v) => v.slug === currentVideo.slug);
                 if (idx >= 0 && idx < orderedVideos.length - 1) {

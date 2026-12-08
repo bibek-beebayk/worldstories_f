@@ -22,6 +22,7 @@ export type AnalyticsEventType =
   | "story_started"
   | "story_resumed"
   | "story_progressed"
+  | "video_progressed"
   | "next_story_clicked"
   // Story Passport. `country_unlocked` is absent on purpose: the server raises
   // it beside the completion that caused it, so it is exactly-once per reader

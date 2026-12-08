@@ -5,6 +5,7 @@ import { storyApi } from "@/api/story";
 import { loadYouTubeApi } from "@/lib/youtube";
 import { useIsLoggedIn } from "@/hooks/useIsLoggedIn";
 import { useContentSessionAnalytics } from "@/hooks/useContentSessionAnalytics";
+import { emitVideoMilestones } from "@/lib/videoMilestones";
 import VideoCard from "@/components/VideoCard";
 import type { PublicVideoDetail } from "@/api/types";
 
@@ -50,6 +51,7 @@ export default function VideoWatchPage({ video }: { video: PublicVideoDetail }) 
   const playerRef = useRef<any>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastSavedRef = useRef(0);
+  const milestoneRef = useRef(0);
 
   // Server-side resume point (per video, not per story) for signed-in users.
   const { data: saved, isFetched } = useQuery({
@@ -96,6 +98,11 @@ export default function VideoWatchPage({ video }: { video: PublicVideoDetail }) 
     let cancelled = false;
     const iframeEl = iframeRef.current;
     lastSavedRef.current = startRef.current ?? 0;
+    milestoneRef.current =
+      video.duration_seconds && startRef.current
+        ? Math.min(1, startRef.current / video.duration_seconds)
+        : 0;
+    const itemSlug = video.slug || String(video.id);
 
     loadYouTubeApi()
       .then((YT) => {
@@ -110,15 +117,25 @@ export default function VideoWatchPage({ video }: { video: PublicVideoDetail }) 
                   const player = playerRef.current;
                   if (!player || typeof player.getCurrentTime !== "function") return;
                   const position = player.getCurrentTime() || 0;
+                  const duration = player.getDuration() || video.duration_seconds || 0;
+                  if (duration > 0) {
+                    milestoneRef.current = emitVideoMilestones(
+                      video.id,
+                      itemSlug,
+                      milestoneRef.current,
+                      Math.min(1, position / duration)
+                    );
+                  }
                   if (Math.abs(position - lastSavedRef.current) >= 5) {
                     lastSavedRef.current = position;
-                    save(position, player.getDuration() || 0);
+                    save(position, duration);
                   }
                 }, 1000);
               } else if (event.data === YT.PlayerState.ENDED) {
                 setIsPlaying(false);
                 stopPolling();
                 const duration = event.target.getDuration() || video.duration_seconds || 0;
+                milestoneRef.current = emitVideoMilestones(video.id, itemSlug, milestoneRef.current, 1);
                 save(duration, duration);
                 const next = video.suggested[0];
                 if (next) navigate(`/watch/${next.id}`);
